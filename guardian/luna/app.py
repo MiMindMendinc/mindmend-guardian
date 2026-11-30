@@ -6,7 +6,7 @@ import logging
 
 from flask import Flask, jsonify, request
 
-from guardian.luna.alerts import initialize_firebase, send_alert_async
+from guardian.luna.alerts import initialize_firebase, send_alert
 from guardian.luna.auth import issue_user_token, verify_bootstrap_token, verify_request_token
 from guardian.luna.config import LunaConfig, load_config
 from guardian.luna.geofence import is_out_of_bounds
@@ -30,7 +30,7 @@ def create_app(config: LunaConfig | None = None) -> Flask:
     """
 
     app_config = config or load_config()
-    initialize_firebase(app_config.firebase_credentials_path)
+    alerts_enabled = initialize_firebase(app_config.firebase_credentials_path)
 
     app = Flask(__name__)
     app.config["LUNA_CONFIG"] = app_config
@@ -49,8 +49,14 @@ def create_app(config: LunaConfig | None = None) -> Flask:
         toxic = toxicity_score(payload["message"])
         if danger["is_flagged"] or toxic["toxic"]:
             alert_msg = build_chat_alert_message(payload["message"])
-            send_alert_async(payload["parent_token"], alert_msg)
-            return jsonify({"blocked": True, "details": {"danger": danger, "toxicity": toxic}}), 200
+            status = send_alert(payload["parent_token"], alert_msg, enabled=alerts_enabled)
+            return jsonify(
+                {
+                    "blocked": True,
+                    "notification_status": status,
+                    "details": {"danger": danger, "toxicity": toxic},
+                }
+            ), 200
 
         return jsonify({"safe": True}), 200
 
@@ -71,11 +77,12 @@ def create_app(config: LunaConfig | None = None) -> Flask:
             safe_lon=app_config.safe_lon,
             radius_km=app_config.safe_radius_km,
         ):
-            send_alert_async(
+            status = send_alert(
                 payload["parent_token"],
                 "Child outside configured safe zone. Review location in the Luna app.",
+                enabled=alerts_enabled,
             )
-            return jsonify({"alert": "Outside safe zone"}), 200
+            return jsonify({"alert": "Outside safe zone", "notification_status": status}), 200
 
         return jsonify({"safe": True}), 200
 

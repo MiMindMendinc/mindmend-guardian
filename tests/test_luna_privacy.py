@@ -60,3 +60,25 @@ def test_alert_fallback_logging_omits_message_body(caplog):
     assert sensitive not in log_text
     assert "meet me" not in log_text
     assert "without logging message body" in log_text
+
+
+def test_notification_status_distinguishes_acceptance_from_uncertainty(caplog):
+    from guardian.luna.alerts import send_alert
+
+    attempts = []
+
+    def accept(token, message):
+        attempts.append((token, message))
+
+    def fail(token, message):
+        raise RuntimeError(f"synthetic exception containing {token} and {message}")
+
+    token, message = "fake-recipient", "synthetic-private-content"
+    assert send_alert(token, message, enabled=False, send_message=accept) == "unavailable"
+    assert send_alert("", message, enabled=True, send_message=accept) == "unavailable"
+    assert attempts == []
+    assert send_alert(token, message, enabled=True, send_message=accept) == "provider_accepted"
+    assert attempts == [(token, message)]
+    assert send_alert(token, message, enabled=True, send_message=fail) == "unconfirmed"
+    assert token not in caplog.text
+    assert message not in caplog.text
