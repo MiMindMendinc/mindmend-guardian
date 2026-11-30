@@ -67,6 +67,7 @@ def test_check_chat_blocks_flagged_message(client):
 
     assert response.status_code == 200
     assert response.get_json()["blocked"] is True
+    assert response.get_json()["notification_status"] == "unavailable"
 
 
 def test_check_chat_rejects_empty_message(client):
@@ -83,6 +84,7 @@ def test_check_location_alerts_outside_safe_zone(client):
 
     assert response.status_code == 200
     assert response.get_json()["alert"] == "Outside safe zone"
+    assert response.get_json()["notification_status"] == "unavailable"
 
 
 def test_auth_kid_requires_bootstrap_token(client):

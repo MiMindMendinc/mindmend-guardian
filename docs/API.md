@@ -47,6 +47,7 @@ Validation:
 ```json
 {
   "blocked": true,
+  "notification_status": "unavailable",
   "details": {
     "danger": { "is_flagged": true, "score": 2, "matches": ["alone", "hotel"] },
     "toxicity": { "toxic": false, "polarity": 0.0, "entity_count": 0, "bad_entities": [] }
@@ -86,10 +87,20 @@ Check whether coordinates are outside the configured safe zone.
 **Alert**
 
 ```json
-{ "alert": "Outside safe zone" }
+{ "alert": "Outside safe zone", "notification_status": "unavailable" }
 ```
 
-Alert messages intentionally avoid logging exact coordinates in notification bodies.
+Both flagged routes return the detection result even when notification is unavailable.
+The caller can display the following values from `notification_status`.
+
+| Value | Meaning |
+| --- | --- |
+| `unavailable` | Luna skipped sending because the provider or recipient token was unavailable. |
+| `provider_accepted` | Firebase acknowledged the request. Receipt on a device and human review are still unknown. |
+| `unconfirmed` | The send attempt raised an error or timed out. Delivery is unknown. |
+
+Configured sends wait for the provider response. Luna does not retry at the application level.
+Alert messages omit exact coordinates and raw chat text.
 
 ---
 
